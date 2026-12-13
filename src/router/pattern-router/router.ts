@@ -33,7 +33,10 @@ export class PatternRouter<T> implements Router<T> {
       this.add(method, parent, handler)
     }
 
-    const parts = (path.match(/\/?(:\w+(?:{(?:(?:{[\d,]+})|[^}])+})?)|\/?[^\/\?]+/g) || []).map(
+    // The `\/(?=\/)` alternative keeps an empty segment (`//`) as its own part;
+    // without it the extra slash is dropped and `//foo` compiles to `^/foo$`.
+    const tokenPattern = /\/?(:\w+(?:{(?:(?:{[\d,]+})|[^}])+})?)|\/?[^\/\?]+|\/(?=\/)/g
+    const parts = (path.match(tokenPattern) || []).map(
       (part) => {
         const match = part.match(/^\/:([^{]+)(?:{(.*)})?/)
         if (

@@ -34,6 +34,20 @@ describe('Pattern', () => {
   })
 })
 
+describe('Empty path segment', () => {
+  it.each([
+    ['//foo', '//foo', '/foo'],
+    ['/a//b', '/a//b', '/a/b'],
+    ['//', '//', '/'],
+    ['/a/:id//b', '/a/123//b', '/a/123/b'],
+  ])('Should match %s only with the empty segment intact', (route, matching, nonMatching) => {
+    const router = new PatternRouter<string>()
+    router.add('GET', route, 'handler')
+    expect(router.match('GET', matching)[0].length).toBe(1)
+    expect(router.match('GET', nonMatching)[0].length).toBe(0)
+  })
+})
+
 describe('A regex parameter that starts with ^', () => {
   it.each(['/:x{^[0-9]+$}', '/:x{^[0-9]+}', '/u/:x{^[0-9]+}/y'])(
     'Should throw UnsupportedPathError for %s',
