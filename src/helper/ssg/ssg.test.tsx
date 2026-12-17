@@ -152,6 +152,30 @@ describe('toSSG function', () => {
     expect(result.error?.message).toBe('Write error')
   })
 
+  it('Should not treat a non-Error rejection as a generated file', async () => {
+    const fsMock: FileSystemModule = {
+      writeFile: vi.fn(() => Promise.reject('disk full')),
+      mkdir: vi.fn(() => Promise.resolve()),
+    }
+
+    const result = await toSSG(app, fsMock, { dir: './static' })
+    expect(result.success).toBe(false)
+    expect(result.files).toStrictEqual([])
+    expect(result.error?.message).toBe('disk full')
+  })
+
+  it('Should not treat a falsy rejection as success', async () => {
+    const fsMock: FileSystemModule = {
+      writeFile: vi.fn(() => Promise.reject('')),
+      mkdir: vi.fn(() => Promise.resolve()),
+    }
+
+    const result = await toSSG(app, fsMock, { dir: './static' })
+    expect(result.success).toBe(false)
+    expect(result.files).toStrictEqual([])
+    expect(result.error).toBeDefined()
+  })
+
   it('Should handle overall process errors correctly in toSSG', async () => {
     const fsMock: FileSystemModule = {
       writeFile: vi.fn(() => Promise.reject(new Error('Write error'))),

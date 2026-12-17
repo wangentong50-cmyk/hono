@@ -374,7 +374,7 @@ export interface ToSSGAdaptorInterface<
 export const toSSG: ToSSGInterface = async (app, fs, options) => {
   let result: ToSSGResult | undefined
   const getInfoPromises: Promise<unknown>[] = []
-  const savePromises: Promise<string | undefined>[] = []
+  const savePromises: Promise<{ file: string } | { error: unknown } | undefined>[] = []
   const plugins = options?.plugins || [defaultPlugin()]
   const beforeRequestHooks: BeforeRequestHook[] = []
   const afterResponseHooks: AfterResponseHook[] = []
@@ -427,8 +427,12 @@ export const toSSG: ToSSGInterface = async (app, fs, options) => {
           }
           for (const content of getContentGen) {
             savePromises.push(
-              saveContentToFile(content, fs, outputDir, options?.extensionMap, createdDirs).catch(
-                (e) => e
+              saveContentToFile(content, fs, outputDir, options?.extensionMap, createdDirs).then(
+                (file) => (file ? { file } : undefined),
+                // Tag failures so a rejection reason (e.g. a string) is
+                // never mistaken for a generated file path, and a thenable
+                // reason is not adopted by the save promise.
+                (error: unknown) => ({ error })
               )
             )
           }
@@ -438,11 +442,11 @@ export const toSSG: ToSSGInterface = async (app, fs, options) => {
     await Promise.all(getInfoPromises)
     const files: string[] = []
     for (const savePromise of savePromises) {
-      const fileOrError = await savePromise
-      if (typeof fileOrError === 'string') {
-        files.push(fileOrError)
-      } else if (fileOrError) {
-        throw fileOrError
+      const saved = await savePromise
+      if (saved && 'error' in saved) {
+        throw saved.error
+      } else if (saved) {
+        files.push(saved.file)
       }
     }
     result = { success: true, files }
