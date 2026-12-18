@@ -611,6 +611,44 @@ d.replaceWith(c.content)
     )
   })
 
+  it('does not leave a nested callback rejection unhandled while a sibling is pending', async () => {
+    const unhandled: unknown[] = []
+    const onRejection = (e: unknown) => unhandled.push(e)
+    process.on('unhandledRejection', onRejection)
+    try {
+      const streamCallback =
+        (fn: () => Promise<string>) =>
+        ({ phase }: { phase: number }) =>
+          phase === HtmlEscapedCallbackPhase.Stream ? fn() : undefined
+      const nested = raw('nested', [
+        ({ phase }: { phase: number }) => {
+          if (phase === HtmlEscapedCallbackPhase.BeforeStream) {
+            return Promise.reject(new Error('nested failure'))
+          }
+          return undefined
+        },
+      ] as any)
+      const fast = streamCallback(async () =>
+        raw('fast', [streamCallback(async () => nested as unknown as string)] as any)
+      )
+      const slow = streamCallback(
+        () => new Promise<string>((resolve) => setImmediate(() => resolve('slow')))
+      )
+      const onError = vi.fn()
+      const html = await drainStream(
+        renderToReadableStream(raw('root', [fast, slow] as any), onError)
+      )
+      await new Promise((resolve) => setTimeout(resolve, 10))
+
+      expect(html).toBe('rootfastslow')
+      expect(onError).toBeCalledTimes(1)
+      expect(unhandled).toHaveLength(0)
+    } finally {
+      process.off('unhandledRejection', onRejection)
+    }
+    suspenseCounter--
+  })
+
   it('closed()', async () => {
     const Content = async () => {
       await new Promise<void>((resolve) =>
