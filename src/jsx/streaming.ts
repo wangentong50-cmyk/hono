@@ -180,31 +180,35 @@ export const renderToReadableStream = (
         let resolvedCount = 0
         const callbacks: Promise<void>[] = []
         const then = (promise: Promise<string>) => {
-          callbacks.push(
-            promise
-              .catch((err) => {
-                console.log(err)
-                onError(err)
-                return ''
-              })
-              .then(async (res) => {
-                res = await resolveCallback(
-                  res,
-                  HtmlEscapedCallbackPhase.BeforeStream,
-                  true,
-                  context
-                )
-                ;(res as HtmlEscapedString).callbacks
-                  ?.map((c) => c({ phase: HtmlEscapedCallbackPhase.Stream, context }))
-                  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                  .filter<Promise<string>>(Boolean as any)
-                  .forEach(then)
-                resolvedCount++
-                if (!cancelled) {
-                  controller.enqueue(textEncoder.encode(res))
-                }
-              })
-          )
+          const callback = promise
+            .catch((err) => {
+              console.log(err)
+              onError(err)
+              return ''
+            })
+            .then(async (res) => {
+              res = await resolveCallback(
+                res,
+                HtmlEscapedCallbackPhase.BeforeStream,
+                true,
+                context
+              )
+              ;(res as HtmlEscapedString).callbacks
+                ?.map((c) => c({ phase: HtmlEscapedCallbackPhase.Stream, context }))
+                // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                .filter<Promise<string>>(Boolean as any)
+                .forEach(then)
+              resolvedCount++
+              if (!cancelled) {
+                controller.enqueue(textEncoder.encode(res))
+              }
+            })
+          // A nested callback can be added while the loop below is
+          // waiting on a slower sibling; attach a handler now so its
+          // rejection is not reported as unhandled before the next
+          // iteration. The loop still observes it via Promise.all.
+          callback.catch(() => {})
+          callbacks.push(callback)
         }
         ;(resolved as HtmlEscapedString).callbacks
           ?.map((c) => c({ phase: HtmlEscapedCallbackPhase.Stream, context }))
