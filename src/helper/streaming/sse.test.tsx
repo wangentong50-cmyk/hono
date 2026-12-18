@@ -186,6 +186,29 @@ describe('SSE Streaming helper', () => {
     expect(onError).toBeCalledWith(new Error('Test error'), expect.anything()) // 2nd argument is StreamingApi instance
   })
 
+  it('logs instead of leaking an unhandled rejection when onError fails', async () => {
+    const failure = new Error('handler failed')
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const res = streamSSE(
+        c,
+        async () => {
+          throw new Error('producer failed')
+        },
+        async () => {
+          throw failure
+        }
+      )
+      expect(await res.text()).toBe('')
+      await vi.waitFor(() => {
+        expect(consoleError).toHaveBeenCalledTimes(1)
+      })
+      expect(consoleError).toHaveBeenCalledWith(failure)
+    } finally {
+      consoleError.mockRestore()
+    }
+  })
+
   it('Check stream Response if error occurred with a sync onError', async () => {
     let caught: string | undefined
     const res = streamSSE(

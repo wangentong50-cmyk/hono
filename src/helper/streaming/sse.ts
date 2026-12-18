@@ -95,7 +95,9 @@ export const streamSSE = (
   c.header('Cache-Control', 'no-cache')
   c.header('Connection', 'keep-alive')
 
-  run(stream, cb, onError)
+  run(stream, cb, onError).catch((error) => {
+    console.error(error)
+  })
 
   return c.newResponse(stream.responseReadable)
 }

@@ -39,7 +39,9 @@ export const stream = (
     } finally {
       stream.close()
     }
-  })()
+  })().catch((error) => {
+    console.error(error)
+  })
 
   return c.newResponse(stream.responseReadable)
 }
